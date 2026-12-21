@@ -43,3 +43,22 @@ button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
 .big{font-size:56px;letter-spacing:6px;color:var(--y);margin:6px 0}
 .chip{font-weight:700;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+/* ---- Quest mode ---- */
+.th-hutan{--tc:#2f8f5b}.th-pantai{--tc:#1f8ec9}.th-gunung{--tc:#7a5ea8}.th-menara{--tc:#c8372d}
+.t.quest{grid-column:1/-1;background:var(--y);border-color:var(--y);color:#2b2100}
+.t.quest small{color:#4a3a00}
+.path{margin:14px 0}
+.node{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px;padding:14px;border-radius:18px;border:2px solid var(--tc);border-left-width:10px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.node:disabled{opacity:.5;cursor:default;border-color:var(--line)}
+.node .ic{font-size:34px}
+.node .nt{flex:1}
+.node .nt b,.node .nt small{display:block}
+.node small{color:var(--mute)}
+.node .st{color:var(--y);letter-spacing:2px}
+.node .rw{font-size:30px}
+.coll{display:flex;gap:12px;font-size:36px}
+.story{background:var(--card);border:2px solid var(--tc);border-radius:18px;padding:20px;text-align:center;margin-bottom:6px}
+.story .big2{font-size:64px}
+.mute{color:var(--mute)}
+.badge{font-size:84px;margin:4px 0}
+.hearts{font-size:26px;letter-spacing:4px}
