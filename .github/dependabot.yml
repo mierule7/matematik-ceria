@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 14 }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 14 }
+    groups:
+      # Capacitor packages must always share one version (mixing them breaks the build).
+      capacitor: { patterns: ['@capacitor/*'] }
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+    cooldown: { default-days: 14 }
