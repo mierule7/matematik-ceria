@@ -24,6 +24,14 @@ npm run dev        # browser at http://localhost:5173
 npm test           # validate all questions
 ```
 
+## Quest mode (Pengembaraan Malaysia)
+Story map with 4 places (Taman Negara, Langkawi, Kinabalu, Petronas Towers). Each place is a stage with 3 hearts,
+coins for correct answers, stars equal to hearts left, and an animal/flower sticker as reward. A stage opens when the previous one is cleared.
+- Story data: `src/quest/stages.js`. Logic: `src/lib/quest.js`. A stage lists curriculum topics; if a level has none of them, all topics of that level are used,
+  so every level you add gets a working quest automatically.
+- **New stage:** add an object to `STAGES` and a `.th-<id>` colour class in `src/styles.css` (a test fails if you forget).
+- Progress is stored per level on the device (`mc-quest`).
+
 ## Add syllabus
 - **Another level for a topic:** add a line under `levels` in that topic file, e.g. `t5: { max: 9999999 }`.
   The level button switches on automatically.
