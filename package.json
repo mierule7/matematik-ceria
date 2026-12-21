@@ -11,7 +11,9 @@
     "test": "node --test",
     "sync": "npm run build && cap sync",
     "android": "npm run sync && cap open android",
-    "ios": "npm run sync && cap open ios"
+    "ios": "npm run sync && cap open ios",
+    "check": "node scripts/check.js",
+    "verify": "npm test && npm run build && npm run check"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1"
@@ -21,5 +23,8 @@
     "@capacitor/cli": "^8.7.1",
     "@capacitor/ios": "^8.7.1",
     "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

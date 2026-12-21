@@ -1,0 +1,41 @@
+name: Manual Deploy
+run-name: ${{ inputs.channel }} - Build ${{ inputs.build_id }}
+# Build once, promote the SAME files: picks an existing successful build from main
+# and publishes it as a GitHub Release. Nothing is rebuilt.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: beta = pre-release for testers, prod = the official latest release
+        type: choice
+        required: true
+        options: [beta, prod]
+      build_id:
+        description: Build ID (the number shown in the Build App run name)
+        type: string
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.channel }}   # add required reviewers on "prod" in Settings > Environments
+    concurrency: { group: 'deploy-${{ inputs.channel }}', cancel-in-progress: false }
+    steps:
+      - name: Publish the chosen build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ inputs.channel }}
+          INPUT_ID: ${{ inputs.build_id }}
+        run: |
+          [[ "$INPUT_ID" =~ ^[0-9]+$ ]] || { echo "Build ID must be a number"; exit 1; }
+          read -r ID RUN SHA <<< "$(gh run list --workflow build.yml --branch main --status success --limit 100 --json number,databaseId,headSha \
+            --jq "[.[] | select((.number|tostring) == \"$INPUT_ID\")][0] | \"\(.number) \(.databaseId) \(.headSha)\"")"
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "Build not found (must be a successful build from main)"; exit 1; }
+          gh run download "$RUN" --name app --dir dist
+          FLAG=--prerelease
+          if [ "$TARGET" = prod ]; then FLAG=--latest; fi
+          gh release create "$TARGET-build$ID" dist/* --target "$SHA" $FLAG --title "$TARGET - Build $ID" --generate-notes

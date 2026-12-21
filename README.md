@@ -32,21 +32,44 @@ npm test           # validate all questions
   Optional `s` = step for wrong choices, `f` = display formatter, `o` = fixed choices `[{v,t}]` for text answers (algebra etc).
 - Run `npm test` after every change; it catches duplicate options, NaN, wrong answers.
 
-## Build the apps
+## Workflow (same as umrah-simulator)
+1. Create a branch, change, push, open a pull request.
+2. Merge only when **Code Quality** passes (tests, web build, CSP check, Android lint + build).
+3. Merging to `main` runs **Build App**: Android (signed APK + AAB if secrets exist, else debug APK) and an iOS simulator build.
+4. Test the `app` artifact on a phone. To release: Actions > **Manual Deploy** > choose `beta` or `prod` and the Build ID.
+   It promotes the exact files already built; nothing is rebuilt.
+
+| Workflow | When | What |
+|---|---|---|
+| `quality.yml` | pull request | `npm run verify`, Android `lintDebug assembleDebug` |
+| `build.yml` | push to main | Android + iOS builds, versioned by run number |
+| `codeql.yml` | PR, main, weekly | security scan (JavaScript, workflow files) |
+| `deploy.yml` | manual | publish a chosen build as a GitHub Release (beta = pre-release, prod = latest) |
+| Dependabot | monthly | actions, npm, Gradle updates (14-day cooldown, Capacitor packages grouped) |
+
+Security defaults: actions pinned to commit SHAs, `contents: read` permissions, no persisted credentials,
+strict Content-Security-Policy in the built app (`npm run check` fails the build if it is missing or external resources appear).
+
+## One-time GitHub setup
+1. **Settings > Branches > Add rule** for `main`: require a pull request and require status check **quality**.
+2. **Settings > Environments**: create `beta` and `prod`; on `prod` add yourself as required reviewer.
+3. **Signing (needed for a release APK/AAB and the Play Store):**
+   ```
+   keytool -genkeypair -v -keystore release.jks -alias matematik -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))` copies as text.
+   Add repository secrets **KEYSTORE_B64** (that text) and **KEYSTORE_PASSWORD**. Use the same password for key and store.
+   **Back up `release.jks` somewhere safe and never commit it** (`.gitignore` blocks it). If you lose it you cannot update the app later.
+   Without these secrets the build still works and produces a debug APK.
+
+## Build the apps on your own computer
 ```bash
 npm run android    # builds web, syncs, opens Android Studio (needs JDK 21 + Android Studio)
 npm run ios        # builds web, syncs, opens Xcode (needs a Mac with Xcode)
 ```
 After any change to `src/`, run `npm run sync` to copy it into the native projects.
 
-### Without installing anything: GitHub Actions
-Every push builds an **Android debug APK** and an **iOS simulator app**.
-Open the repo's **Actions** tab, pick the run, download the artifact.
-Install the APK on an Android phone (allow "install unknown apps").
-iOS on a real iPhone needs signing with an Apple Developer account, so use Xcode (on a Mac) for that.
-
 ## Before store release (later)
-1. Change `appId` in `capacitor.config.json` and re-run `npx cap sync` (it cannot be changed after publishing).
-2. Add app icon and splash screen: put `assets/icon.png` (1024×1024) and run `npx @capacitor/assets generate`.
-3. Android: create a signing keystore and build a release AAB. iOS: set your Team in Xcode, then Archive.
-4. Prepare a privacy policy. The app stores only progress on-device and collects nothing.
+1. Change `appId` in `capacitor.config.json` and in `android/app/build.gradle`, then `npx cap sync` (it cannot be changed after publishing).
+2. Add app icon and splash screen: put `assets/icon.png` (1024x1024) and run `npx @capacitor/assets generate`.
+3. Host `privacy/index.html` (for example with GitHub Pages) and have the text reviewed. Android: upload the `.aab`. iOS: set your Team in Xcode, then Archive.

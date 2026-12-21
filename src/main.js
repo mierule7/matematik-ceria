@@ -37,10 +37,11 @@ function quiz() {
   const q = st.qs[st.i];
   st.done = false;
   app.innerHTML = `<div class="top"><button class="back" id="bk">← Menu</button><span class="chip">${LEVELS.find((x) => x.id === st.l).label} · ⭐ ${st.sc} · 🔥 ${st.streak}</span></div>
-<div class="bar"><i style="width:${st.i * 10}%"></i></div>
+<div class="bar"><i id="pb"></i></div>
 <div class="nota"><p class="bm">${q.bm}</p><p class="en">${q.en}</p></div>
 <div class="opts">${q.o.map((o, j) => `<button class="o" data-j="${j}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`;
   document.getElementById('bk').onclick = home;
+  document.getElementById('pb').style.width = (st.i / st.qs.length) * 100 + '%';
   app.querySelectorAll('.o').forEach((b) => (b.onclick = () => answer(+b.dataset.j)));
 }
 

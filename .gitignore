@@ -1,4 +1,13 @@
 node_modules/
 dist/
+build/
+.gradle/
+local.properties
 .DS_Store
 *.log
+# never commit signing material
+*.apk
+*.aab
+*.jks
+*.keystore
+*.b64
