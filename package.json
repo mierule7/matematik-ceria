@@ -16,12 +16,12 @@
     "verify": "npm test && npm run build && npm run check"
   },
   "dependencies": {
-    "@capacitor/core": "^8.7.1"
+    "@capacitor/core": "^9.1.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^8.7.1",
+    "@capacitor/android": "^9.1.0",
     "@capacitor/cli": "^8.7.1",
-    "@capacitor/ios": "^8.7.1",
+    "@capacitor/ios": "^9.1.0",
     "jsdom": "^31.3.0",
     "vite": "^8.4.4"
   },
