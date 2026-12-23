@@ -8,6 +8,9 @@ updates:
     directory: /
     schedule: { interval: monthly }
     cooldown: { default-days: 14 }
+    ignore:
+      - dependency-name: '@capacitor/*'
+        update-types: ['version-update:semver-major']
     groups:
       # Capacitor packages must always share one version (mixing them breaks the build).
       capacitor: { patterns: ['@capacitor/*'] }
