@@ -41,3 +41,18 @@ test('practice mode still works', () => {
   for (let i = 0; i < 10; i++) answer(0);
   assert.match($('.res').textContent, /10 \/ 10/);
 });
+
+test('hint button colours the sentence and tapping a clue word shows a floating note', () => {
+  click('#mn');
+  click('[data-k="add"]');
+  assert.equal($$('mark.kw').length, 0, 'hints start off');
+  click('#hb');
+  assert.ok($$('mark.kw[data-r]').length >= 3, 'numbers, clue words and question word are marked');
+  assert.ok($('.legend'));
+  assert.equal($('.tip').hidden, true);
+  click($('mark.kw-add[data-r]'));
+  assert.equal($('.tip').hidden, false);
+  assert.match($('.tip').textContent, /Tambah|Add|addition|tambah/i);
+  click('#hb');
+  assert.equal($$('mark.kw').length, 0, 'hints can be turned off');
+});

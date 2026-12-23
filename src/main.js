@@ -4,9 +4,26 @@ import { topicsFor, buildQuiz, starsFor } from './lib/engine.js';
 import { STAGES } from './quest/stages.js';
 import { buildStage, isUnlocked, questDone, normalise, MAX_HEARTS, COINS_PER_CORRECT } from './lib/quest.js';
 import { P, N } from './lib/helpers.js';
+import { highlight, legendHtml, ruleById } from './lib/highlight.js';
 
 const app = document.getElementById('app');
 const st = { l: 't3', mode: 'practice', topic: null, qs: [], i: 0, sc: 0, streak: 0, done: false, stage: 0, hearts: MAX_HEARTS, earned: 0 };
+
+// Floating note for tapped clue words (positioned with the CSSOM, so it works under the strict CSP).
+const tip = document.createElement('div');
+tip.className = 'tip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+document.body.appendChild(tip);
+function showTip(el) {
+  const r = ruleById(el.dataset.r);
+  tip.innerHTML = `<b>${r.tip.bm}</b>${r.tip.en}`;
+  tip.hidden = false;
+  const b = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth;
+  tip.style.left = Math.max(8, Math.min(b.left + b.width / 2 - w / 2, vw - w - 8)) + 'px';
+  tip.style.top = (b.top - h - 8 < 8 ? b.bottom + 8 : b.top - h - 8) + 'px';
+}
+app.addEventListener('click', (e) => { const k = e.target.closest('mark.kw[data-r]'); if (k) showTip(k); });
+app.addEventListener('keydown', (e) => { const k = e.target.closest && e.target.closest('mark.kw[data-r]'); if (k && e.key === 'Enter') showTip(k); });
+document.addEventListener('click', (e) => { if (!e.target.closest('mark.kw[data-r]')) tip.hidden = true; });
 
 const store = (k, v) => {
   try {
@@ -99,11 +116,23 @@ function quiz() {
   const chip = quest ? `${'❤️'.repeat(st.hearts)}${'🖤'.repeat(MAX_HEARTS - st.hearts)} · 🪙 ${st.earned}` : `${label()} · ⭐ ${st.sc} · 🔥 ${st.streak}`;
   app.innerHTML = `<div class="top"><button class="back" id="bk">${quest ? '← Peta / Map' : '← Menu'}</button><span class="chip">${chip}</span></div>
 <div class="bar"><i id="pb"></i></div>
-<div class="nota"><p class="bm">${q.bm}</p><p class="en">${q.en}</p></div>
+<div class="nota" id="qtxt"></div><button class="hint" id="hb"></button>
 <div class="opts">${q.o.map((o, j) => `<button class="o" data-j="${j}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`;
   document.getElementById('bk').onclick = quest ? questMap : home;
   document.getElementById('pb').style.width = (st.i / st.qs.length) * 100 + '%';
+  paintQ(q);
+  document.getElementById('hb').onclick = () => { store('mc-hint', !store('mc-hint')); paintQ(q); };
   app.querySelectorAll('.o').forEach((b) => (b.onclick = () => answer(+b.dataset.j)));
+}
+
+// Draws the question; with hints on, numbers, clue words and the question word are coloured.
+function paintQ(q) {
+  const on = !!store('mc-hint'), bm = on && highlight(q.bm, 'bm'), en = on && highlight(q.en, 'en');
+  document.getElementById('qtxt').innerHTML = `<p class="bm">${on ? bm.html : q.bm}</p><p class="en">${on ? en.html : q.en}</p>` + (on ? legendHtml([...bm.found, ...en.found]) : '');
+  const hb = document.getElementById('hb');
+  hb.textContent = on ? '💡 Petunjuk: ON / Hint: ON' : '💡 Petunjuk / Hint';
+  hb.setAttribute('aria-pressed', String(on));
+  tip.hidden = true;
 }
 
 function answer(j) {
