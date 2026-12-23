@@ -1,10 +1,29 @@
-// UI layer. Curriculum lives in src/curriculum, quiz logic in src/lib/engine.js.
+// UI layer. Curriculum: src/curriculum. Quiz logic: src/lib/engine.js. Quest: src/quest + src/lib/quest.js.
 import { LEVELS, TOPICS } from './curriculum/index.js';
 import { topicsFor, buildQuiz, starsFor } from './lib/engine.js';
+import { STAGES } from './quest/stages.js';
+import { buildStage, isUnlocked, questDone, normalise, MAX_HEARTS, COINS_PER_CORRECT } from './lib/quest.js';
 import { P, N } from './lib/helpers.js';
+import { highlight, legendHtml, ruleById } from './lib/highlight.js';
 
 const app = document.getElementById('app');
-const st = { l: 't3', topic: null, qs: [], i: 0, sc: 0, streak: 0, done: false };
+const st = { l: 't3', mode: 'practice', topic: null, qs: [], i: 0, sc: 0, streak: 0, done: false, stage: 0, hearts: MAX_HEARTS, earned: 0 };
+
+// Floating note for tapped clue words (positioned with the CSSOM, so it works under the strict CSP).
+const tip = document.createElement('div');
+tip.className = 'tip'; tip.hidden = true; tip.setAttribute('role', 'tooltip');
+document.body.appendChild(tip);
+function showTip(el) {
+  const r = ruleById(el.dataset.r);
+  tip.innerHTML = `<b>${r.tip.bm}</b>${r.tip.en}`;
+  tip.hidden = false;
+  const b = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth;
+  tip.style.left = Math.max(8, Math.min(b.left + b.width / 2 - w / 2, vw - w - 8)) + 'px';
+  tip.style.top = (b.top - h - 8 < 8 ? b.bottom + 8 : b.top - h - 8) + 'px';
+}
+app.addEventListener('click', (e) => { const k = e.target.closest('mark.kw[data-r]'); if (k) showTip(k); });
+app.addEventListener('keydown', (e) => { const k = e.target.closest && e.target.closest('mark.kw[data-r]'); if (k && e.key === 'Enter') showTip(k); });
+document.addEventListener('click', (e) => { if (!e.target.closest('mark.kw[data-r]')) tip.hidden = true; });
 
 const store = (k, v) => {
   try {
@@ -14,50 +33,127 @@ const store = (k, v) => {
 };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const hasContent = (l) => topicsFor(l).length > 0;
+const label = () => LEVELS.find((x) => x.id === st.l).label;
+const loadQuest = () => { const q = store('mc-quest') || {}; return { coins: q.coins || 0, p: q.p || {} }; };
 st.l = store('mc-level') || 't3';
 if (!LEVELS.some((x) => x.id === st.l && hasContent(x.id))) st.l = 't3';
 
+/* ---------------- Home (practice) ---------------- */
 function home() {
+  st.mode = 'practice';
   const best = store('mc-best') || {}, tp = topicsFor(st.l), groups = [...new Set(LEVELS.map((x) => x.group))];
   app.innerHTML = `<h1>Matematik Ceria 🧮</h1><p class="sub">Latihan matematik · Maths practice</p>
 ${groups.map((g) => `<h2>${g}</h2><div class="lv">${LEVELS.filter((x) => x.group === g).map((x) =>
   `<button data-l="${x.id}" class="${x.id === st.l ? 'on' : ''}" ${hasContent(x.id) ? '' : 'disabled title="Akan datang / Coming soon"'}>${x.label}</button>`).join('')}</div>`).join('')}
-<div class="grid">${tp.map((k) => `<button class="t" data-k="${k}"><span class="ic">${TOPICS[k].ic}</span><b>${TOPICS[k].bm}</b><small>${TOPICS[k].en}</small><span class="st">${stars(best[k + st.l] || 0)}</span></button>`).join('')}
+<div class="grid"><button class="t quest" id="qb"><span class="ic">🗺️</span><b>Pengembaraan Malaysia</b><small>Malaysian Adventure Quest</small></button>
+${tp.map((k) => `<button class="t" data-k="${k}"><span class="ic">${TOPICS[k].ic}</span><b>${TOPICS[k].bm}</b><small>${TOPICS[k].en}</small><span class="st">${stars(best[k + st.l] || 0)}</span></button>`).join('')}
 ${tp.length > 1 ? `<button class="t wide" data-k="mix"><b>🎲 Campur / Mixed</b><small>Semua topik · All topics</small><span class="st">${stars(best['mix' + st.l] || 0)}</span></button>` : ''}</div>`;
   app.querySelectorAll('[data-l]').forEach((e) => (e.onclick = () => { st.l = e.dataset.l; store('mc-level', st.l); home(); }));
   app.querySelectorAll('[data-k]').forEach((e) => (e.onclick = () => start(e.dataset.k)));
+  document.getElementById('qb').onclick = questMap;
 }
 
+/* ---------------- Quest ---------------- */
+function questMap() {
+  st.mode = 'quest';
+  const q = loadQuest(), prog = normalise(q.p[st.l]), got = (i) => Object.values(q.p).some((a) => (a[i] || 0) > 0);
+  app.innerHTML = `<div class="top"><button class="back" id="bk">← Menu</button><span class="chip">${label()} · 🪙 ${q.coins}</span></div>
+<h1>Pengembaraan Malaysia 🗺️</h1><p class="sub">Malaysian Adventure · Selesaikan setiap tempat / Clear every place</p>
+<div class="path">${STAGES.map((s, i) => { const open = isUnlocked(prog, i);
+  return `<button class="node th-${s.id}" data-i="${i}" ${open ? '' : 'disabled'}><span class="ic">${open ? s.ic : '🔒'}</span><span class="nt"><b>${s.bm}</b><small>${s.en}</small><span class="st">${stars(prog[i])}</span></span><span class="rw">${prog[i] ? s.reward.ic : ''}</span></button>`; }).join('')}</div>
+<h2>Koleksi / Collection</h2><div class="coll">${STAGES.map((s, i) => `<span title="${s.reward.en}">${got(i) ? s.reward.ic : '❔'}</span>`).join('')}</div>`;
+  document.getElementById('bk').onclick = home;
+  app.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => stageIntro(+b.dataset.i)));
+}
+
+function stageIntro(i) {
+  const s = STAGES[i];
+  st.stage = i;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">← Peta / Map</button><span class="chip">${label()}</span></div>
+<div class="story th-${s.id}"><div class="big2">${s.ic}</div><h1>${s.bm}</h1><p class="sub">${s.en}</p>
+<p><b>${s.story.bm}</b></p><p class="mute">${s.story.en}</p>
+<p>${s.q} soalan / questions</p><p class="hearts">${'❤️'.repeat(MAX_HEARTS)}</p>
+<p>Ganjaran / Reward: ${s.reward.ic} ${s.reward.bm}</p></div>
+<button class="go" id="gs">Mula! / Start!</button>`;
+  document.getElementById('bk').onclick = questMap;
+  document.getElementById('gs').onclick = () => {
+    Object.assign(st, { mode: 'quest', i: 0, sc: 0, streak: 0, hearts: MAX_HEARTS, earned: 0, qs: buildStage(i, st.l) });
+    quiz();
+  };
+}
+
+function stageEnd(win) {
+  const q = loadQuest(), prog = normalise(q.p[st.l]), s = STAGES[st.stage], next = STAGES[st.stage + 1];
+  const n = win ? st.hearts : 0;
+  prog[st.stage] = Math.max(prog[st.stage], n);
+  q.p[st.l] = prog; q.coins += st.earned;
+  store('mc-quest', q);
+  if (win) {
+    app.innerHTML = `<div class="res"><div class="badge">${s.reward.ic}</div><h1>Tahniah! 🎉</h1>
+<p><b>Anda jumpa ${s.reward.bm}!</b><br><span class="mute">You found the ${s.reward.en}!</span></p>
+<div class="big">${stars(n)}</div><p>🪙 +${st.earned}</p>
+${questDone(prog) ? `<p><b>🏅 Pengembara Malaysia! Anda tamatkan ${label()}.</b><br><span class="mute">Malaysian Explorer! You completed ${label()}.</span></p>` : ''}
+${next ? '<button class="go" id="nx">Tempat seterusnya / Next place</button>' : ''}
+<button class="go alt" id="mp">Peta / Map</button></div>`;
+    if (next) document.getElementById('nx').onclick = () => stageIntro(st.stage + 1);
+  } else {
+    app.innerHTML = `<div class="res"><div class="badge">💔</div><h1>Hati habis!</h1><p><b>Jangan risau, cuba lagi!</b><br><span class="mute">Out of hearts. Don't worry, try again!</span></p><p>🪙 +${st.earned}</p>
+<button class="go" id="rt">Cuba lagi / Try again</button><button class="go alt" id="mp">Peta / Map</button></div>`;
+    document.getElementById('rt').onclick = () => stageIntro(st.stage);
+  }
+  document.getElementById('mp').onclick = questMap;
+}
+
+/* ---------------- Question screen (both modes) ---------------- */
 function start(k) {
-  Object.assign(st, { topic: k, i: 0, sc: 0, streak: 0, qs: buildQuiz(k, st.l) });
+  Object.assign(st, { mode: 'practice', topic: k, i: 0, sc: 0, streak: 0, qs: buildQuiz(k, st.l) });
   quiz();
 }
 
 function quiz() {
-  const q = st.qs[st.i];
+  const q = st.qs[st.i], quest = st.mode === 'quest';
   st.done = false;
-  app.innerHTML = `<div class="top"><button class="back" id="bk">← Menu</button><span class="chip">${LEVELS.find((x) => x.id === st.l).label} · ⭐ ${st.sc} · 🔥 ${st.streak}</span></div>
+  const chip = quest ? `${'❤️'.repeat(st.hearts)}${'🖤'.repeat(MAX_HEARTS - st.hearts)} · 🪙 ${st.earned}` : `${label()} · ⭐ ${st.sc} · 🔥 ${st.streak}`;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">${quest ? '← Peta / Map' : '← Menu'}</button><span class="chip">${chip}</span></div>
 <div class="bar"><i id="pb"></i></div>
-<div class="nota"><p class="bm">${q.bm}</p><p class="en">${q.en}</p></div>
+<div class="nota" id="qtxt"></div><button class="hint" id="hb"></button>
 <div class="opts">${q.o.map((o, j) => `<button class="o" data-j="${j}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`;
-  document.getElementById('bk').onclick = home;
+  document.getElementById('bk').onclick = quest ? questMap : home;
   document.getElementById('pb').style.width = (st.i / st.qs.length) * 100 + '%';
+  paintQ(q);
+  document.getElementById('hb').onclick = () => { store('mc-hint', !store('mc-hint')); paintQ(q); };
   app.querySelectorAll('.o').forEach((b) => (b.onclick = () => answer(+b.dataset.j)));
+}
+
+// Draws the question; with hints on, numbers, clue words and the question word are coloured.
+function paintQ(q) {
+  const on = !!store('mc-hint'), bm = on && highlight(q.bm, 'bm'), en = on && highlight(q.en, 'en');
+  document.getElementById('qtxt').innerHTML = `<p class="bm">${on ? bm.html : q.bm}</p><p class="en">${on ? en.html : q.en}</p>` + (on ? legendHtml([...bm.found, ...en.found]) : '');
+  const hb = document.getElementById('hb');
+  hb.textContent = on ? '💡 Petunjuk: ON / Hint: ON' : '💡 Petunjuk / Hint';
+  hb.setAttribute('aria-pressed', String(on));
+  tip.hidden = true;
 }
 
 function answer(j) {
   if (st.done) return;
   st.done = true;
-  const q = st.qs[st.i], ok = q.o[j].v === q.a, last = st.i === st.qs.length - 1;
+  const quest = st.mode === 'quest', q = st.qs[st.i], ok = q.o[j].v === q.a;
   app.querySelectorAll('.o').forEach((b, x) => {
     b.disabled = true;
     if (q.o[x].v === q.a) b.classList.add('ok'); else if (x === j) b.classList.add('no');
   });
-  if (ok) { st.sc++; st.streak++; } else st.streak = 0;
-  document.getElementById('fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><p><b>${ok ? P(['Betul! Pandai! 🎉', 'Hebat! 👏', 'Bagus sekali! 🌟']) : 'Belum tepat 🙂'}</b> ${ok ? 'Correct!' : 'Not quite.'}</p><p>Jawapan / Answer: <b>${(q.f || N)(q.a)}</b></p><p class="chip">${q.ex}</p></div><button class="go" id="nx">${last ? 'Lihat keputusan / See results' : 'Seterusnya / Next'}</button>`;
+  if (ok) { st.sc++; st.streak++; if (quest) st.earned += COINS_PER_CORRECT; } else { st.streak = 0; if (quest) st.hearts--; }
+  const dead = quest && st.hearts === 0, last = st.i === st.qs.length - 1;
+  const btn = dead ? 'Teruskan / Continue' : last ? (quest ? 'Selesai / Finish' : 'Lihat keputusan / See results') : 'Seterusnya / Next';
+  document.getElementById('fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><p><b>${ok ? P(['Betul! Pandai! 🎉', 'Hebat! 👏', 'Bagus sekali! 🌟']) : 'Belum tepat 🙂'}</b> ${ok ? (quest ? `Correct! 🪙 +${COINS_PER_CORRECT}` : 'Correct!') : (quest ? 'Not quite. ❤️ −1' : 'Not quite.')}</p><p>Jawapan / Answer: <b>${(q.f || N)(q.a)}</b></p><p class="chip">${q.ex}</p></div><button class="go" id="nx">${btn}</button>`;
   const nx = document.getElementById('nx');
   nx.focus();
-  nx.onclick = () => { if (last) result(); else { st.i++; quiz(); } };
+  nx.onclick = () => {
+    if (quest && (dead || last)) return stageEnd(!dead);
+    if (!quest && last) return result();
+    st.i++; quiz();
+  };
 }
 
 function result() {

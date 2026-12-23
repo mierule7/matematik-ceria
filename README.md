@@ -24,6 +24,21 @@ npm run dev        # browser at http://localhost:5173
 npm test           # validate all questions
 ```
 
+## Quest mode (Pengembaraan Malaysia)
+Story map with 4 places (Taman Negara, Langkawi, Kinabalu, Petronas Towers). Each place is a stage with 3 hearts,
+coins for correct answers, stars equal to hearts left, and an animal/flower sticker as reward. A stage opens when the previous one is cleared.
+- Story data: `src/quest/stages.js`. Logic: `src/lib/quest.js`. A stage lists curriculum topics; if a level has none of them, all topics of that level are used,
+  so every level you add gets a working quest automatically.
+- **New stage:** add an object to `STAGES` and a `.th-<id>` colour class in `src/styles.css` (a test fails if you forget).
+- Progress is stored per level on the device (`mc-quest`).
+
+## Reading hints (Petunjuk / Hint)
+A 💡 button under each question colours the sentence: numbers (blue), the question word (yellow) and clue words by operation
+(add green, subtract red, multiply purple, divide orange, fractions pink, money brown, time teal). Tapping a coloured word shows a floating note in BM and English.
+The setting is remembered on the device.
+- Data: `src/hints/rules.js` (one rule per clue word group). Logic: `src/lib/highlight.js`.
+- **Teach a new clue word:** add its pattern to a rule (or add a rule and a `.kw-<cls>` colour class). Tests fail if a topic's questions cannot be highlighted.
+
 ## Add syllabus
 - **Another level for a topic:** add a line under `levels` in that topic file, e.g. `t5: { max: 9999999 }`.
   The level button switches on automatically.
