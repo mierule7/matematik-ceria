@@ -29,4 +29,5 @@ export function buildQuiz(topic, level, count = 10) {
   return Array.from({ length: count }, () => makeQuestion(P(pool), level));
 }
 
-export const starsFor = (score) => (score >= 9 ? 3 : score >= 6 ? 2 : score >= 3 ? 1 : 0);
+// total defaults to 10 so the thresholds stay 9 / 6 / 3 for a 10-question round.
+export const starsFor = (score, total = 10) => { const r = score / total; return r >= 0.9 ? 3 : r >= 0.6 ? 2 : r >= 0.3 ? 1 : 0; };

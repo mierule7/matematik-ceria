@@ -58,7 +58,7 @@ test('hint button colours the sentence and tapping a clue word shows a floating 
 });
 
 test('mastery peak: a wrong answer adds a retry, then 10 correct answers reach the summit', () => {
-  click('#bk'); click('#pk'); click('#gs');
+  click('#bk'); click('#gm'); click('[data-g="peak"]'); click('#play'); click('#gs');
   assert.ok($('svg.scene'), 'mountain scene is shown');
   answer(1);                                         // wrong
   assert.match($('.top .chip').textContent, /🔁 1/);
@@ -66,4 +66,44 @@ test('mastery peak: a wrong answer adds a retry, then 10 correct answers reach t
   assert.match($('.res').textContent, /Sampai ke puncak/);
   assert.match($('.big').textContent, /★★★/);        // 10/11 = 91%
   assert.equal(JSON.parse(localStorage.getItem('mc-peak')).t3, 3);
+});
+
+test('picker: shows each game with its own settings and remembers them', () => {
+  click('#mn'); click('#gm');
+  assert.equal($$('.gcard').length, 3);
+  click('[data-g="classic"]');
+  assert.ok($('[data-s="count"]') && !$('#s-dur'), 'classic shows question count, not duration');
+  click('[data-s="count"] [data-v="low"]');
+  click('#play');
+  assert.equal($$('.o').length, 4);
+  for (let i = 0; i < 5; i++) answer(0);                 // only 5 questions per round now
+  assert.match($('.res').textContent, /5 \/ 5/);
+  click('#mn'); click('#gm'); click('[data-g="tug"]');
+  assert.ok($('#s-dur') && $('[data-s="rival"]') && !$('[data-s="count"]'), 'tug shows duration and rival speed');
+});
+
+test('validate-only hides the right answer after a wrong choice', () => {
+  click('[data-g="classic"]');
+  click('[data-s="show"] [data-v="validate"]');
+  click('#play');
+  $$('.o')[1].click();                                    // wrong
+  assert.ok(!/Jawapan/.test($('#fb').textContent), 'answer not revealed');
+  assert.equal($$('.o.ok').length, 0);
+  click('#nx'); click('#bk'); click('#gm');
+  click('[data-s="show"] [data-v="on"]');
+});
+
+test('tarik tambang: five right answers pull the rope to the line and win', () => {
+  click('[data-g="tug"]'); click('#play');
+  assert.ok($('#rib'), 'rope scene on the intro');
+  click('#gs');
+  assert.match($('.top .chip').textContent, /⏱ 5:00/);
+  for (let i = 0; i < 4; i++) answer(0);
+  assert.match($('#rib').style.transform, /translate\(-104px/);   // 4 pulls x 26px toward Sang Kancil
+  $$('.o')[0].click();
+  assert.match($('#nx').textContent, /Lihat keputusan/);
+  click('#nx');
+  assert.match($('.res').textContent, /Sang Kancil menang/);
+  assert.equal(JSON.parse(localStorage.getItem('mc-tug')).t3, 1);
+  click('#mn');
 });
