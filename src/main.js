@@ -5,6 +5,8 @@ import { STAGES } from './quest/stages.js';
 import { buildStage, isUnlocked, questDone, normalise, MAX_HEARTS, COINS_PER_CORRECT } from './lib/quest.js';
 import { P, N } from './lib/helpers.js';
 import { highlight, legendHtml, ruleById } from './lib/highlight.js';
+import { PEAK_STEPS, newPeak, applyAnswer, nextPeakQuestion, isSummit, accuracy, peakStars, positionAt } from './lib/peak.js';
+import { sceneSvg } from './ui/peakScene.js';
 
 const app = document.getElementById('app');
 const st = { l: 't3', mode: 'practice', topic: null, qs: [], i: 0, sc: 0, streak: 0, done: false, stage: 0, hearts: MAX_HEARTS, earned: 0 };
@@ -45,12 +47,14 @@ function home() {
   app.innerHTML = `<h1>Matematik Ceria 🧮</h1><p class="sub">Latihan matematik · Maths practice</p>
 ${groups.map((g) => `<h2>${g}</h2><div class="lv">${LEVELS.filter((x) => x.group === g).map((x) =>
   `<button data-l="${x.id}" class="${x.id === st.l ? 'on' : ''}" ${hasContent(x.id) ? '' : 'disabled title="Akan datang / Coming soon"'}>${x.label}</button>`).join('')}</div>`).join('')}
-<div class="grid"><button class="t quest" id="qb"><span class="ic">🗺️</span><b>Pengembaraan Malaysia</b><small>Malaysian Adventure Quest</small></button>
+<div class="grid"><button class="t peak" id="pk"><span class="ic">⛰️</span><b>Puncak Kinabalu</b><small>Mastery Peak: daki gunung / climb the mountain</small></button>
+<button class="t quest" id="qb"><span class="ic">🗺️</span><b>Pengembaraan Malaysia</b><small>Malaysian Adventure Quest</small></button>
 ${tp.map((k) => `<button class="t" data-k="${k}"><span class="ic">${TOPICS[k].ic}</span><b>${TOPICS[k].bm}</b><small>${TOPICS[k].en}</small><span class="st">${stars(best[k + st.l] || 0)}</span></button>`).join('')}
 ${tp.length > 1 ? `<button class="t wide" data-k="mix"><b>🎲 Campur / Mixed</b><small>Semua topik · All topics</small><span class="st">${stars(best['mix' + st.l] || 0)}</span></button>` : ''}</div>`;
   app.querySelectorAll('[data-l]').forEach((e) => (e.onclick = () => { st.l = e.dataset.l; store('mc-level', st.l); home(); }));
   app.querySelectorAll('[data-k]').forEach((e) => (e.onclick = () => start(e.dataset.k)));
   document.getElementById('qb').onclick = questMap;
+  document.getElementById('pk').onclick = peakIntro;
 }
 
 /* ---------------- Quest ---------------- */
@@ -111,15 +115,15 @@ function start(k) {
 }
 
 function quiz() {
-  const q = st.qs[st.i], quest = st.mode === 'quest';
+  const q = st.qs[st.i], quest = st.mode === 'quest', peak = st.mode === 'peak';
   st.done = false;
-  const chip = quest ? `${'❤️'.repeat(st.hearts)}${'🖤'.repeat(MAX_HEARTS - st.hearts)} · 🪙 ${st.earned}` : `${label()} · ⭐ ${st.sc} · 🔥 ${st.streak}`;
+  const chip = peak ? peakChip() : quest ? `${'❤️'.repeat(st.hearts)}${'🖤'.repeat(MAX_HEARTS - st.hearts)} · 🪙 ${st.earned}` : `${label()} · ⭐ ${st.sc} · 🔥 ${st.streak}`;
   app.innerHTML = `<div class="top"><button class="back" id="bk">${quest ? '← Peta / Map' : '← Menu'}</button><span class="chip">${chip}</span></div>
-<div class="bar"><i id="pb"></i></div>
+${peak ? sceneSvg(st.peak.steps) : '<div class="bar"><i id="pb"></i></div>'}
 <div class="nota" id="qtxt"></div><button class="hint" id="hb"></button>
 <div class="opts">${q.o.map((o, j) => `<button class="o" data-j="${j}">${o.t}</button>`).join('')}</div><div id="fb" aria-live="polite"></div>`;
   document.getElementById('bk').onclick = quest ? questMap : home;
-  document.getElementById('pb').style.width = (st.i / st.qs.length) * 100 + '%';
+  if (peak) placeAvatar(st.peak.steps); else document.getElementById('pb').style.width = (st.i / st.qs.length) * 100 + '%';
   paintQ(q);
   document.getElementById('hb').onclick = () => { store('mc-hint', !store('mc-hint')); paintQ(q); };
   app.querySelectorAll('.o').forEach((b) => (b.onclick = () => answer(+b.dataset.j)));
@@ -138,22 +142,72 @@ function paintQ(q) {
 function answer(j) {
   if (st.done) return;
   st.done = true;
-  const quest = st.mode === 'quest', q = st.qs[st.i], ok = q.o[j].v === q.a;
+  const quest = st.mode === 'quest', peak = st.mode === 'peak', q = st.qs[st.i], ok = q.o[j].v === q.a;
   app.querySelectorAll('.o').forEach((b, x) => {
     b.disabled = true;
     if (q.o[x].v === q.a) b.classList.add('ok'); else if (x === j) b.classList.add('no');
   });
   if (ok) { st.sc++; st.streak++; if (quest) st.earned += COINS_PER_CORRECT; } else { st.streak = 0; if (quest) st.hearts--; }
+  if (peak) { applyAnswer(st.peak, ok, q.t); moveAvatar(st.peak.steps, ok); }
   const dead = quest && st.hearts === 0, last = st.i === st.qs.length - 1;
-  const btn = dead ? 'Teruskan / Continue' : last ? (quest ? 'Selesai / Finish' : 'Lihat keputusan / See results') : 'Seterusnya / Next';
-  document.getElementById('fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><p><b>${ok ? P(['Betul! Pandai! 🎉', 'Hebat! 👏', 'Bagus sekali! 🌟']) : 'Belum tepat 🙂'}</b> ${ok ? (quest ? `Correct! 🪙 +${COINS_PER_CORRECT}` : 'Correct!') : (quest ? 'Not quite. ❤️ −1' : 'Not quite.')}</p><p>Jawapan / Answer: <b>${(q.f || N)(q.a)}</b></p><p class="chip">${q.ex}</p></div><button class="go" id="nx">${btn}</button>`;
+  const btn = peak ? (isSummit(st.peak) ? 'Ke puncak! / To the summit!' : 'Seterusnya / Next') : dead ? 'Teruskan / Continue' : last ? (quest ? 'Selesai / Finish' : 'Lihat keputusan / See results') : 'Seterusnya / Next';
+  document.getElementById('fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><p><b>${ok ? P(['Betul! Pandai! 🎉', 'Hebat! 👏', 'Bagus sekali! 🌟']) : 'Belum tepat 🙂'}</b> ${ok ? (quest ? `Correct! 🪙 +${COINS_PER_CORRECT}` : peak ? 'Correct! 🧗 +1' : 'Correct!') : (quest ? 'Not quite. ❤️ −1' : peak ? 'Not quite. Cuba soalan serupa / Try a similar one.' : 'Not quite.')}</p><p>Jawapan / Answer: <b>${(q.f || N)(q.a)}</b></p><p class="chip">${q.ex}</p></div><button class="go" id="nx">${btn}</button>`;
   const nx = document.getElementById('nx');
   nx.focus();
   nx.onclick = () => {
+    if (peak) {
+      if (isSummit(st.peak)) return peakEnd();
+      st.qs.push(nextPeakQuestion(st.peak, st.l)); st.i++; return quiz();
+    }
     if (quest && (dead || last)) return stageEnd(!dead);
     if (!quest && last) return result();
     st.i++; quiz();
   };
+}
+
+/* ---------------- Mastery Peak (Puncak Kinabalu) ---------------- */
+const peakChip = () => `🧗 ${st.peak.steps}/${PEAK_STEPS} · 🔁 ${st.peak.retries} · 🎯 ${Math.round(accuracy(st.peak) * 100)}%`;
+// Avatar is moved with the CSSOM so the CSS transition animates it (allowed by the strict CSP).
+function placeAvatar(steps) {
+  const av = document.getElementById('av'), p = positionAt(steps);
+  av.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  av.getBoundingClientRect(); // commit the start position so the next move animates
+}
+function moveAvatar(steps, ok) {
+  const av = document.getElementById('av'), p = positionAt(steps), face = av.querySelector('.face');
+  av.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  face.classList.add(ok ? 'hop' : 'shake');
+  document.querySelectorAll('.camp').forEach((c, i) => { if (i < 4 && steps >= [2, 4, 6, 8][i]) c.classList.add('on'); });
+  document.querySelector('.top .chip').textContent = peakChip();
+}
+function peakIntro() {
+  st.mode = 'peak';
+  const best = (store('mc-peak') || {})[st.l] || 0;
+  app.innerHTML = `<div class="top"><button class="back" id="bk">← Menu</button><span class="chip">${label()}</span></div>
+${sceneSvg(0)}<h1>Puncak Kinabalu ⛰️</h1><p class="sub">Mastery Peak</p>
+<p><b>Daki ke puncak! Jawab ${PEAK_STEPS} soalan dengan betul. Salah? Cuba soalan serupa.</b></p>
+<p class="mute">Climb to the top! Get ${PEAK_STEPS} answers right. Wrong? You get a similar question.</p>
+<p>🎯 Ketepatan 80% = 3 bintang / 80% accuracy = 3 stars</p><p>Terbaik / Best: <span class="st">${stars(best)}</span></p>
+<button class="go" id="gs">Mula daki! / Start climbing!</button>`;
+  document.getElementById('bk').onclick = home;
+  document.getElementById('gs').onclick = () => {
+    Object.assign(st, { mode: 'peak', peak: newPeak(), i: 0, sc: 0, streak: 0 });
+    st.qs = [nextPeakQuestion(st.peak, st.l)];
+    quiz();
+  };
+}
+function peakEnd() {
+  const p = st.peak, n = peakStars(p), best = store('mc-peak') || {};
+  best[st.l] = Math.max(best[st.l] || 0, n);
+  store('mc-peak', best);
+  const acc = Math.round(accuracy(p) * 100);
+  app.innerHTML = `<div class="top"><span></span><span class="chip">${label()}</span></div>${sceneSvg(PEAK_STEPS)}
+<div class="res"><h1>Sampai ke puncak! 🏔️</h1><p class="mute">You reached the summit!</p><div class="big">${stars(n)}</div>
+<p>🎯 ${acc}% · 🔁 ${p.retries}</p>
+<p><b>${n === 3 ? 'Penguasaan 80%! Cemerlang!' : 'Cuba capai 80% ketepatan untuk 3 bintang.'}</b><br><span class="mute">${n === 3 ? 'Mastery reached! Excellent!' : 'Aim for 80% accuracy to earn 3 stars.'}</span></p>
+<button class="go" id="ag">Daki lagi / Climb again</button><button class="go alt" id="mn">Menu</button></div>`;
+  document.getElementById('ag').onclick = peakIntro;
+  document.getElementById('mn').onclick = home;
 }
 
 function result() {

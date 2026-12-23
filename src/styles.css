@@ -79,3 +79,14 @@ mark.kw{background:var(--hl);color:inherit;border-bottom:3px solid var(--hc);bor
 .tip[hidden]{display:none}
 @keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.tip{animation:none}}
+/* ---- Mastery Peak ---- */
+.t.peak{grid-column:1/-1;background:#177e8a;border-color:#177e8a;color:#fff}
+.t.peak small{color:#d3f1f4}
+.scene{display:block;width:100%;height:auto;border-radius:18px;margin-bottom:12px}
+.camp{fill:#c98b2b}.camp.on{fill:#ffb703}
+.av{transition:transform .9s cubic-bezier(.4,.1,.2,1)}
+.face.hop{animation:hop .5s}
+.face.shake{animation:shake .4s}
+@keyframes hop{50%{transform:translateY(-10px)}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.av{transition:none}.face.hop,.face.shake{animation:none}}
