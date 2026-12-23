@@ -24,6 +24,13 @@ npm run dev        # browser at http://localhost:5173
 npm test           # validate all questions
 ```
 
+## Game picker (Pilih permainan)
+Content and game are separate, like a quiz platform: pick a topic, then pick how to play it. The settings panel shows only the controls a game uses
+(questions per round, duration, rival speed, "show answer: On / Validate only"). Settings are remembered on the device.
+- Registry (data): `src/games/index.js`. Launchers: `LAUNCHERS` in `src/main.js`.
+- **Add a game:** add an entry to `GAMES` (name, tags, description, rules, which settings it uses), write its screens, and register a launcher. A test checks every entry is complete.
+- Games today: Classic, Mastery Peak, and **Tarik Tambang** (Sang Kancil vs Buaya: right answers pull the rope, the rival pulls on a timer and after your mistakes; the clock pauses while you read feedback). Rules in `src/lib/tug.js`.
+
 ## Mastery Peak (Puncak Kinabalu)
 Climb Mount Kinabalu by answering questions. Each correct answer moves the climber one step up the trail (10 steps, camps at 2/4/6/8).
 A wrong answer does not move you: you get a similar question from the same topic (shown as the retry counter). At the summit, accuracy decides the stars (80% or more = 3 stars, mastery).

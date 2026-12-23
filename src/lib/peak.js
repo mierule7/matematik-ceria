@@ -20,8 +20,8 @@ export function applyAnswer(p, ok, topic) {
   return p;
 }
 // After a wrong answer, the next question comes from the same topic.
-export function nextPeakQuestion(p, level) {
-  const pool = topicsFor(level);
+export function nextPeakQuestion(p, level, topic = 'mix') {
+  const pool = topic === 'mix' ? topicsFor(level) : [topic];
   return makeQuestion(p.again && pool.includes(p.again) ? p.again : P(pool), level);
 }
 
