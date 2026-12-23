@@ -56,3 +56,14 @@ test('hint button colours the sentence and tapping a clue word shows a floating 
   click('#hb');
   assert.equal($$('mark.kw').length, 0, 'hints can be turned off');
 });
+
+test('mastery peak: a wrong answer adds a retry, then 10 correct answers reach the summit', () => {
+  click('#bk'); click('#pk'); click('#gs');
+  assert.ok($('svg.scene'), 'mountain scene is shown');
+  answer(1);                                         // wrong
+  assert.match($('.top .chip').textContent, /🔁 1/);
+  for (let i = 0; i < 10; i++) answer(0);            // 10 correct
+  assert.match($('.res').textContent, /Sampai ke puncak/);
+  assert.match($('.big').textContent, /★★★/);        // 10/11 = 91%
+  assert.equal(JSON.parse(localStorage.getItem('mc-peak')).t3, 3);
+});

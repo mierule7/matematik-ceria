@@ -24,6 +24,12 @@ npm run dev        # browser at http://localhost:5173
 npm test           # validate all questions
 ```
 
+## Mastery Peak (Puncak Kinabalu)
+Climb Mount Kinabalu by answering questions. Each correct answer moves the climber one step up the trail (10 steps, camps at 2/4/6/8).
+A wrong answer does not move you: you get a similar question from the same topic (shown as the retry counter). At the summit, accuracy decides the stars (80% or more = 3 stars, mastery).
+- Logic and trail geometry: `src/lib/peak.js`. Mountain illustration (SVG string): `src/ui/peakScene.js`. Best stars per level are saved on the device (`mc-peak`).
+- Uses every topic available at the chosen level, so new levels work automatically. Reading hints work here too.
+
 ## Quest mode (Pengembaraan Malaysia)
 Story map with 4 places (Taman Negara, Langkawi, Kinabalu, Petronas Towers). Each place is a stage with 3 hearts,
 coins for correct answers, stars equal to hearts left, and an animal/flower sticker as reward. A stage opens when the previous one is cleared.

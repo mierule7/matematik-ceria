@@ -20,6 +20,7 @@ export function makeQuestion(topicKey, level) {
   const t = TOPICS[topicKey];
   const q = t.gen(t.levels[level]);
   q.o = makeOptions(q);
+  q.t = topicKey; // which topic this came from
   return q;
 }
 
